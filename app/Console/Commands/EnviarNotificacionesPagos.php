@@ -4,12 +4,11 @@ namespace App\Console\Commands;
 
 use App\Mail\PagoPorVencerMail;
 use App\Models\PagoRecurrente;
-use Carbon\Carbon;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
 
-class NotificarPagosVencidos extends Command
+class EnviarNotificacionesPagos extends Command
 {
     /**
      * The name and signature of the console command.
@@ -23,30 +22,33 @@ class NotificarPagosVencidos extends Command
      *
      * @var string
      */
-    protected $description = 'Envía alertas por correo de pagos recurrentes que vencen hoy, en 1 día o en 3 días';
+    protected $description = 'Envía alertas por correo de pagos recurrentes próximos a vencer según el preaviso';
 
     /**
      * Execute the console command.
      */
     public function handle(): int
     {
-        $fechas = [
-            Carbon::now()->toDateString(),
-            Carbon::now()->addDays(1)->toDateString(),
-            Carbon::now()->addDays(3)->toDateString(),
-        ];
+        $this->info('Consultando pagos recurrentes para enviar notificaciones...');
 
-        $pagos = PagoRecurrente::where('estado', 'activo')
-            ->whereIn('fecha_vencimiento', $fechas)
-            ->with(['user', 'categoria'])
-            ->get();
+        try {
+            $pagosANotificar = PagoRecurrente::where('estado', '!=', 'pagado')
+                ->whereRaw('DATE_SUB(fecha_vencimiento, INTERVAL preaviso DAY) <= ?', [now()->toDateString()])
+                ->with(['user', 'categoria'])
+                ->get();
+        } catch (\Throwable $e) {
+            // Fallback en caso de que la columna en la base de datos se llame dias_preaviso
+            $pagosANotificar = PagoRecurrente::where('estado', '!=', 'pagado')
+                ->whereRaw('DATE_SUB(fecha_vencimiento, INTERVAL dias_preaviso DAY) <= ?', [now()->toDateString()])
+                ->with(['user', 'categoria'])
+                ->get();
+        }
 
-        $this->info('Consultando pagos recurrentes con vencimiento en: ' . implode(', ', $fechas));
-        $this->info("Pagos encontrados: {$pagos->count()}");
+        $this->info("Pagos encontrados: {$pagosANotificar->count()}");
 
         $enviados = 0;
 
-        foreach ($pagos as $pago) {
+        foreach ($pagosANotificar as $pago) {
             if ($pago->user && !empty($pago->user->email)) {
                 try {
                     Mail::to($pago->user->email)->send(new PagoPorVencerMail($pago));
