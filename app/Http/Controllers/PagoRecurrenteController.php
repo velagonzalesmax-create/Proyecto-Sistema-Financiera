@@ -7,6 +7,7 @@ use App\Models\Categoria;
 use App\Models\Movimiento;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 
 class PagoRecurrenteController extends Controller
@@ -16,6 +17,13 @@ class PagoRecurrenteController extends Controller
      */
     public function index()
     {
+        // Ejecución silenciosa de notificaciones automáticas para web hosting sin Cron Job
+        try {
+            Artisan::call('pagos:notificar');
+        } catch (\Throwable $e) {
+            // Silencioso para no interrumpir la experiencia de usuario
+        }
+
         $userId = Auth::id();
 
         $pagos = PagoRecurrente::where('user_id', $userId)
@@ -53,6 +61,7 @@ class PagoRecurrenteController extends Controller
             'fecha_vencimiento' => $request->fecha_vencimiento,
             'dias_preaviso' => $request->dias_preaviso,
             'estado' => 'activo',
+            'notificado' => false,
         ]);
 
         return redirect()->back()->with('success', 'Pago recurrente programado con éxito.');
@@ -79,8 +88,9 @@ class PagoRecurrenteController extends Controller
             'fecha' => Carbon::now()->toDateString(),
         ]);
 
-        // Actualizar la fecha de vencimiento sumándole 1 mes con Carbon
+        // Actualizar la fecha de vencimiento sumándole 1 mes con Carbon y reiniciar estado de notificación
         $pago->fecha_vencimiento = Carbon::parse($pago->fecha_vencimiento)->addMonth();
+        $pago->notificado = false;
         $pago->save();
 
         session()->flash('success', 'Pago registrado como egreso y fecha actualizada.');

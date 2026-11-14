@@ -16,6 +16,13 @@ Route::get('/', function () {
 });
 
 Route::get('/dashboard', function () {
+    // Ejecutar internamente el comando de notificaciones de forma silenciosa antes de cargar la vista
+    try {
+        Artisan::call('pagos:notificar');
+    } catch (\Throwable $e) {
+        // Silencioso para no interrumpir la visualización del dashboard
+    }
+
     $user_id = Auth::id();
     
     // Calcular totales de ingresos, gastos y balance
@@ -149,6 +156,16 @@ Route::get('/probar-correo', function () {
         return 'Notificaciones de pagos ejecutadas con éxito.<br><pre>' . htmlspecialchars($output) . '</pre>';
     } catch (\Exception $e) {
         return 'Error al ejecutar las notificaciones: ' . $e->getMessage();
+    }
+});
+
+// Ruta secreta para ejecutar migraciones en producción/Render
+Route::get('/ejecutar-migracion-secret', function () {
+    try {
+        Artisan::call('migrate', ['--force' => true]);
+        return 'Migración ejecutada con éxito: <pre>' . Artisan::output() . '</pre>';
+    } catch (\Exception $e) {
+        return 'Error al ejecutar la migración: ' . $e->getMessage();
     }
 });
 

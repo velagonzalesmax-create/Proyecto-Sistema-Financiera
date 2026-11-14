@@ -20,6 +20,11 @@ class PagoRecurrente extends Model
         'fecha_vencimiento',
         'dias_preaviso',
         'estado',
+        'notificado',
+    ];
+
+    protected $casts = [
+        'notificado' => 'boolean',
     ];
 
     public function user()
