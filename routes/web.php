@@ -94,15 +94,17 @@ Route::get('/dashboard', function () {
     $proximos7Dias = Carbon::now()->addDays(7)->endOfDay();
 
     $pagosVencidos = PagoRecurrente::where('user_id', $user_id)
+        ->where('estado', '!=', 'pagado')
         ->where('fecha_vencimiento', '<', $hoy)
         ->count();
 
     $pagosPorVencer = PagoRecurrente::where('user_id', $user_id)
+        ->where('estado', '!=', 'pagado')
         ->whereBetween('fecha_vencimiento', [$hoy, $proximos7Dias])
         ->count();
 
     $totalRecurrenteMes = PagoRecurrente::where('user_id', $user_id)
-        ->where('estado', 'activo')
+        ->where('estado', '!=', 'pagado')
         ->sum('monto');
 
     return view('dashboard', compact(
@@ -144,6 +146,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/pagos-recurrentes', [PagoRecurrenteController::class, 'index'])->name('pagos_recurrentes.index');
     Route::get('/pagos-recurrentes-gestion', [PagoRecurrenteController::class, 'index'])->name('pagos-recurrentes.index');
     Route::post('/pagos-recurrentes', [PagoRecurrenteController::class, 'store'])->name('pagos_recurrentes.store');
+    Route::put('/pagos-recurrentes/{id}', [PagoRecurrenteController::class, 'update'])->name('pagos_recurrentes.update');
     Route::post('/pagos-recurrentes/{id}/pagar', [PagoRecurrenteController::class, 'marcarComoPagado'])->name('pagos_recurrentes.pagar');
     Route::delete('/pagos-recurrentes/{id}', [PagoRecurrenteController::class, 'destroy'])->name('pagos_recurrentes.destroy');
 });

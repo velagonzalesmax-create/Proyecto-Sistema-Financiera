@@ -47,7 +47,7 @@ class PagoRecurrenteController extends Controller
             'nombre' => 'required|string|max:255',
             'categoria_id' => 'required|exists:categorias,id',
             'monto' => 'required|numeric|min:0.01',
-            'frecuencia' => 'required|in:semanal,mensual,anual',
+            'frecuencia' => 'required|in:unico,semanal,mensual,anual',
             'fecha_vencimiento' => 'required|date',
             'dias_preaviso' => 'required|integer|min:1|max:30',
         ]);
@@ -60,7 +60,7 @@ class PagoRecurrenteController extends Controller
             'frecuencia' => $request->frecuencia,
             'fecha_vencimiento' => $request->fecha_vencimiento,
             'dias_preaviso' => $request->dias_preaviso,
-            'estado' => 'activo',
+            'estado' => 'pendiente',
             'notificado' => false,
         ]);
 
@@ -68,7 +68,40 @@ class PagoRecurrenteController extends Controller
     }
 
     /**
-     * Marca un pago recurrente como pagado, registra el gasto y actualiza su fecha de vencimiento.
+     * Actualiza un pago recurrente existente.
+     *
+     * @param Request $request
+     * @param int|string $id
+     */
+    public function update(Request $request, $id)
+    {
+        $userId = Auth::id();
+
+        $pago = PagoRecurrente::where('user_id', $userId)->findOrFail($id);
+
+        $request->validate([
+            'nombre' => 'required|string|max:255',
+            'categoria_id' => 'required|exists:categorias,id',
+            'monto' => 'required|numeric|min:0.01',
+            'frecuencia' => 'required|in:unico,semanal,mensual,anual',
+            'fecha_vencimiento' => 'required|date',
+            'dias_preaviso' => 'required|integer|min:1|max:30',
+        ]);
+
+        $pago->update([
+            'categoria_id' => $request->categoria_id,
+            'nombre' => $request->nombre,
+            'monto' => $request->monto,
+            'frecuencia' => $request->frecuencia,
+            'fecha_vencimiento' => $request->fecha_vencimiento,
+            'dias_preaviso' => $request->dias_preaviso,
+        ]);
+
+        return redirect()->back()->with('success', 'Pago recurrente actualizado con éxito.');
+    }
+
+    /**
+     * Marca un pago recurrente como pagado, registra el gasto y actualiza su fecha de vencimiento según la frecuencia.
      *
      * @param int|string $id
      */
@@ -88,12 +121,30 @@ class PagoRecurrenteController extends Controller
             'fecha' => Carbon::now()->toDateString(),
         ]);
 
-        // Actualizar la fecha de vencimiento sumándole 1 mes con Carbon y reiniciar estado de notificación
-        $pago->fecha_vencimiento = Carbon::parse($pago->fecha_vencimiento)->addMonth();
-        $pago->notificado = false;
-        $pago->save();
+        if ($pago->frecuencia === 'unico') {
+            $pago->estado = 'pagado';
+            $pago->notificado = true;
+            $pago->save();
 
-        session()->flash('success', 'Pago registrado como egreso y fecha actualizada.');
+            session()->flash('success', 'Pago único registrado como gasto y marcado como pagado.');
+        } else {
+            $fecha = Carbon::parse($pago->fecha_vencimiento);
+
+            if ($pago->frecuencia === 'semanal') {
+                $pago->fecha_vencimiento = $fecha->addWeek()->toDateString();
+            } elseif ($pago->frecuencia === 'anual') {
+                $pago->fecha_vencimiento = $fecha->addYear()->toDateString();
+            } else {
+                // mensual por defecto
+                $pago->fecha_vencimiento = $fecha->addMonth()->toDateString();
+            }
+
+            $pago->estado = 'pendiente';
+            $pago->notificado = false;
+            $pago->save();
+
+            session()->flash('success', 'Pago registrado como egreso y reprogramado automáticamente (' . ucfirst($pago->frecuencia) . ').');
+        }
 
         return redirect()->back();
     }
