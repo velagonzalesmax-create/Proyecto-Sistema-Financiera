@@ -9,6 +9,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 
 class PagoRecurrenteController extends Controller
 {
@@ -20,7 +21,7 @@ class PagoRecurrenteController extends Controller
         // Ejecución silenciosa de notificaciones automáticas para web hosting sin Cron Job
         try {
             Artisan::call('pagos:notificar');
-        } catch (\Throwable $e) {
+        } catch (\Exception $e) {
             // Silencioso para no interrumpir la experiencia de usuario
         }
 
@@ -47,22 +48,40 @@ class PagoRecurrenteController extends Controller
             'nombre' => 'required|string|max:255',
             'categoria_id' => 'required|exists:categorias,id',
             'monto' => 'required|numeric|min:0.01',
-            'frecuencia' => 'required|in:unico,semanal,mensual,anual',
+            'frecuencia' => 'nullable|in:unico,semanal,mensual,anual',
             'fecha_vencimiento' => 'required|date',
             'dias_preaviso' => 'required|integer|min:1|max:30',
         ]);
 
-        PagoRecurrente::create([
+        $data = [
             'user_id' => $userId,
             'categoria_id' => $request->categoria_id,
             'nombre' => $request->nombre,
             'monto' => $request->monto,
-            'frecuencia' => $request->frecuencia,
+            'frecuencia' => $request->frecuencia ?? 'mensual',
             'fecha_vencimiento' => $request->fecha_vencimiento,
             'dias_preaviso' => $request->dias_preaviso,
             'estado' => 'pendiente',
             'notificado' => false,
-        ]);
+        ];
+
+        // Por seguridad, si la columna notificado aún no existe en producción
+        try {
+            if (!Schema::hasColumn('pagos_recurrentes', 'notificado')) {
+                unset($data['notificado']);
+            }
+        } catch (\Throwable $e) {
+            // Continuar si falla la consulta de schema
+        }
+
+        PagoRecurrente::create($data);
+
+        // Envío de notificaciones envuelto en try/catch para que nunca tumbe el guardado si falla SMTP
+        try {
+            Artisan::call('pagos:notificar');
+        } catch (\Exception $e) {
+            // Silencioso para no tumbar la petición si SMTP o conexión falla
+        }
 
         return redirect()->back()->with('success', 'Pago recurrente programado con éxito.');
     }
@@ -83,19 +102,28 @@ class PagoRecurrenteController extends Controller
             'nombre' => 'required|string|max:255',
             'categoria_id' => 'required|exists:categorias,id',
             'monto' => 'required|numeric|min:0.01',
-            'frecuencia' => 'required|in:unico,semanal,mensual,anual',
+            'frecuencia' => 'nullable|in:unico,semanal,mensual,anual',
             'fecha_vencimiento' => 'required|date',
             'dias_preaviso' => 'required|integer|min:1|max:30',
         ]);
 
-        $pago->update([
+        $data = [
             'categoria_id' => $request->categoria_id,
             'nombre' => $request->nombre,
             'monto' => $request->monto,
-            'frecuencia' => $request->frecuencia,
+            'frecuencia' => $request->frecuencia ?? 'mensual',
             'fecha_vencimiento' => $request->fecha_vencimiento,
             'dias_preaviso' => $request->dias_preaviso,
-        ]);
+        ];
+
+        $pago->update($data);
+
+        // Envío de notificaciones envuelto en try/catch para no tumbar la petición si SMTP falla
+        try {
+            Artisan::call('pagos:notificar');
+        } catch (\Exception $e) {
+            // Silencioso
+        }
 
         return redirect()->back()->with('success', 'Pago recurrente actualizado con éxito.');
     }
@@ -121,18 +149,26 @@ class PagoRecurrenteController extends Controller
             'fecha' => Carbon::now()->toDateString(),
         ]);
 
-        if ($pago->frecuencia === 'unico') {
+        $frecuencia = $pago->frecuencia ?? 'mensual';
+
+        if ($frecuencia === 'unico') {
             $pago->estado = 'pagado';
-            $pago->notificado = true;
+            try {
+                if (Schema::hasColumn('pagos_recurrentes', 'notificado')) {
+                    $pago->notificado = true;
+                }
+            } catch (\Throwable $e) {
+                // Silencioso
+            }
             $pago->save();
 
             session()->flash('success', 'Pago único registrado como gasto y marcado como pagado.');
         } else {
             $fecha = Carbon::parse($pago->fecha_vencimiento);
 
-            if ($pago->frecuencia === 'semanal') {
+            if ($frecuencia === 'semanal') {
                 $pago->fecha_vencimiento = $fecha->addWeek()->toDateString();
-            } elseif ($pago->frecuencia === 'anual') {
+            } elseif ($frecuencia === 'anual') {
                 $pago->fecha_vencimiento = $fecha->addYear()->toDateString();
             } else {
                 // mensual por defecto
@@ -140,10 +176,22 @@ class PagoRecurrenteController extends Controller
             }
 
             $pago->estado = 'pendiente';
-            $pago->notificado = false;
+            try {
+                if (Schema::hasColumn('pagos_recurrentes', 'notificado')) {
+                    $pago->notificado = false;
+                }
+            } catch (\Throwable $e) {
+                // Silencioso
+            }
             $pago->save();
 
-            session()->flash('success', 'Pago registrado como egreso y reprogramado automáticamente (' . ucfirst($pago->frecuencia) . ').');
+            session()->flash('success', 'Pago registrado como egreso y reprogramado automáticamente (' . ucfirst($frecuencia) . ').');
+        }
+
+        try {
+            Artisan::call('pagos:notificar');
+        } catch (\Exception $e) {
+            // Silencioso
         }
 
         return redirect()->back();
