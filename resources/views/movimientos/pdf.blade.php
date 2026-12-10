@@ -7,31 +7,31 @@
         body {
             font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
             font-size: 12px;
-            color: #333;
+            color: #0F172A;
             margin: 0;
-            padding: 15px;
+            padding: 16px;
         }
         .header {
             text-align: center;
-            border-bottom: 2px solid #4F46E5;
+            border-bottom: 2px solid #0F172A;
             padding-bottom: 12px;
             margin-bottom: 20px;
         }
         .header h1 {
             margin: 0;
-            color: #1E1B4B;
-            font-size: 22px;
+            color: #0F172A;
+            font-size: 20px;
             text-transform: uppercase;
-            letter-spacing: 1px;
+            letter-spacing: 0.8px;
         }
         .header p {
             margin: 5px 0 0 0;
-            color: #6B7280;
+            color: #475569;
             font-size: 11px;
         }
         .summary-container {
             width: 100%;
-            margin-bottom: 25px;
+            margin-bottom: 24px;
         }
         .summary-table {
             width: 100%;
@@ -39,23 +39,23 @@
         }
         .summary-box {
             padding: 12px;
-            border-radius: 6px;
+            border-radius: 8px;
             text-align: center;
         }
         .box-ingreso {
             background-color: #ECFDF5;
-            border: 1px solid #10B981;
-            color: #065F46;
+            border: 1px solid #A7F3D0;
+            color: #047857;
         }
         .box-gasto {
-            background-color: #FEF2F2;
-            border: 1px solid #EF4444;
-            color: #991B1B;
+            background-color: #FFF1F2;
+            border: 1px solid #FECDD3;
+            color: #BE123C;
         }
         .box-balance {
-            background-color: #EFF6FF;
-            border: 1px solid #3B82F6;
-            color: #1E40AF;
+            background-color: #F0F9FF;
+            border: 1px solid #BAE6FD;
+            color: #1D4ED8;
         }
         .summary-title {
             font-size: 10px;
@@ -73,19 +73,20 @@
             margin-top: 10px;
         }
         .table-data th {
-            background-color: #F3F4F6;
-            color: #374151;
+            background-color: #F8FAFC;
+            color: #475569;
             font-weight: bold;
             font-size: 10px;
             text-transform: uppercase;
-            padding: 8px;
-            border-bottom: 2px solid #E5E7EB;
+            padding: 9px 8px;
+            border-bottom: 2px solid #E2E8F0;
             text-align: left;
         }
         .table-data td {
             padding: 8px;
-            border-bottom: 1px solid #E5E7EB;
+            border-bottom: 1px solid #E2E8F0;
             font-size: 11px;
+            color: #0F172A;
         }
         .text-right {
             text-align: right;
@@ -95,26 +96,26 @@
         }
         .badge {
             display: inline-block;
-            padding: 3px 6px;
-            border-radius: 4px;
+            padding: 3px 7px;
+            border-radius: 999px;
             font-size: 9px;
             font-weight: bold;
             text-transform: uppercase;
         }
         .badge-ingreso {
-            background-color: #D1FAE5;
-            color: #065F46;
+            background-color: #ECFDF5;
+            color: #047857;
         }
         .badge-gasto {
-            background-color: #FEE2E2;
-            color: #991B1B;
+            background-color: #FFF1F2;
+            color: #BE123C;
         }
         .footer {
             margin-top: 30px;
             text-align: center;
             font-size: 10px;
-            color: #9CA3AF;
-            border-top: 1px solid #E5E7EB;
+            color: #64748B;
+            border-top: 1px solid #E2E8F0;
             padding-top: 10px;
         }
     </style>
@@ -123,7 +124,7 @@
 
     <div class="header">
         <h1>Reporte de Movimientos Financieros</h1>
-        <p>Generado el {{ date('d/m/Y H:i') }} | Sistema de Control Financiero</p>
+        <p>Generado el {{ date('d/m/Y H:i') }} | FinanControl · Sistema de Gestión Financiera</p>
     </div>
 
     <!-- Tarjetas de Resumen -->
@@ -176,13 +177,13 @@
                         </span>
                     </td>
                     <td>{{ $mov->descripcion ?? '-' }}</td>
-                    <td class="text-right" style="font-weight: bold; color: {{ $mov->tipo === 'ingreso' ? '#059669' : '#DC2626' }};">
+                    <td class="text-right" style="font-weight: bold; color: {{ $mov->tipo === 'ingreso' ? '#059669' : '#E11D48' }};">
                         {{ $mov->tipo === 'ingreso' ? '+' : '-' }} S/ {{ number_format($mov->monto, 2) }}
                     </td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="5" class="text-center" style="padding: 15px; color: #6B7280;">
+                    <td colspan="5" class="text-center" style="padding: 15px; color: #475569;">
                         No se encontraron registros de movimientos con los filtros aplicados.
                     </td>
                 </tr>
@@ -191,7 +192,7 @@
     </table>
 
     <div class="footer">
-        Este documento es un reporte oficial generado automáticamente por el Sistema de Control Financiero.
+        Este documento es un reporte oficial generado automáticamente por FinanControl · Sistema de Gestión Financiera.
     </div>
 
 </body>
